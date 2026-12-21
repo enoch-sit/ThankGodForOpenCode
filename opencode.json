@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "tokenproxy/tokenproxy/ergo",
+  "small_model": "tokenproxy/tokenproxy/fast",
+  "provider": {
+    "tokenproxy": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "TokenProxy",
+      "env": ["TOKENPROXY_API_KEY"],
+      "options": { "baseURL": "https://api.aidcec-ai-agent.com/v1" }
+    }
+  }
+}

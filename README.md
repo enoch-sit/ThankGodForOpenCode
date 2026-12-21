@@ -39,6 +39,61 @@
   <a href="README.vi.md">Tiếng Việt</a>
 </p>
 
+## ThankGodForOpenCode: TokenProxy by default
+
+This fork of OpenCode adds a built-in `tokenproxy` provider for [ThankGodForTokenProxy](https://api.aidcec-ai-agent.com) and makes Amazon Ergo 1.0 the default model. The default model ref is `tokenproxy/tokenproxy/ergo`: provider `tokenproxy`, model `tokenproxy/ergo` (TokenProxy's alias for `amazon.ergo-1.0` on Bedrock). The only setup is your TokenProxy key in `TOKENPROXY_API_KEY`.
+
+The provider sends OpenAI chat-completions requests to `https://api.aidcec-ai-agent.com/v1` with `Authorization: Bearer <key>`. It lists these models:
+
+| Model ID            | Name            | Input       | Context   | Output  |
+| ------------------- | --------------- | ----------- | --------- | ------- |
+| `tokenproxy/ergo`   | Amazon Ergo 1.0 | text        | 1,000,000 | 131,072 |
+| `tokenproxy/pro`    | Pro             | text, image | 300,000   | 10,000  |
+| `tokenproxy/fast`   | Fast            | text        | 128,000   | 10,000  |
+| `tokenproxy/vision` | Vision          | text, image | 300,000   | 10,000  |
+| `tokenproxy/local`  | Local Qwen      | text        | 32,768    | 8,192   |
+
+### Install and build
+
+Install [Bun](https://bun.sh) 1.4.4 or newer, then from the repo root:
+
+```bash
+bun install
+bun dev [directory]          # run OpenCode from source
+cd packages/core && bun typecheck
+bun run test test/plugin/provider-tokenproxy.test.ts
+```
+
+### Set the key
+
+```powershell
+$env:TOKENPROXY_API_KEY = "<your TokenProxy key>"   # PowerShell
+```
+
+```bash
+export TOKENPROXY_API_KEY="<your TokenProxy key>"   # bash/zsh
+```
+
+You can also run `/connect`, pick TokenProxy and paste the key there. Without the key the TokenProxy provider stays hidden and OpenCode behaves as upstream does.
+
+### Default model
+
+New sessions use `tokenproxy/tokenproxy/ergo`. A `model` in your own OpenCode config overrides it, for example `"model": "tokenproxy/tokenproxy/pro"`.
+
+Ergo needs the TokenProxy release that adds the `tokenproxy/ergo` alias. That change is not on TokenProxy's main branch yet. Until it ships, pick another model (`/models`). A key restricted to some models may get the request rewritten to a model it is allowed to use.
+
+### The shipped `opencode.json`
+
+The `opencode.json` at the repo root points the `tokenproxy` provider at TokenProxy and reads the key from `TOKENPROXY_API_KEY`. It contains no key. Upstream's `.gitignore` ignores `/opencode.json`, so this file is force-tracked. Never put a key in it.
+
+### Rebasing onto upstream
+
+`upstream` is [anomalyco/opencode](https://github.com/anomalyco/opencode). The fork's changes are `packages/core/src/plugin/provider/tokenproxy.ts`, one line in `packages/core/src/plugin/provider.ts`, its test, `opencode.json` and this section.
+
+```bash
+git fetch upstream && git rebase upstream/dev
+```
+
 [![OpenCode Terminal UI](services/site/public/v1/docs/assets/lander/screenshot.png)](https://opencode.ai)
 
 ---
