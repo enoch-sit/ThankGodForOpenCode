@@ -1,0 +1,167 @@
+# ThankGodForOpenCode only: builds the headless CLI for each platform and publishes a GitHub Release with
+# SHA256SUMS and latest.json, which codeacc (https://codeacc.aidcec-ai-agent.com/download) serves to its installers.
+# The upstream release.yml needs signing, R2 and npm secrets this fork does not have; it stays untouched.
+name: release-thankgod
+
+on:
+  push:
+    tags: ["tg-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish, e.g. tg-v0.1.0 (created on the selected commit if it does not exist)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-thankgod-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      version: ${{ steps.plan.outputs.version }}
+      opencode_version: ${{ steps.plan.outputs.opencode_version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Plan
+        run: |
+          case "$TAG" in
+            tg-v[0-9]*) ;;
+            *) echo "::error::tag must look like tg-v0.1.0, got $TAG"; exit 1 ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#tg-v}" >> "$GITHUB_OUTPUT"
+          # The binary reports the upstream OpenCode version it is based on, so plugin version checks keep working.
+          echo "opencode_version=$(node -p "require('./packages/cli/package.json').version")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [linux-x64, linux-arm64, linux-x64-musl, darwin-arm64, darwin-x64, windows-x64]
+    steps:
+      - name: Check out
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+      - name: Build CLI
+        working-directory: packages/cli
+        env:
+          OPENCODE_TARGET: ${{ matrix.target }}
+          OPENCODE_VERSION: ${{ needs.plan.outputs.opencode_version }}
+          OPENCODE_CHANNEL: latest
+          GH_TOKEN: ${{ github.token }}
+        # Headless CLI: the Rune web UI needs a Rust/Wasm toolchain and is not part of this release.
+        run: bun run script/build.ts --skip-web-ui
+      - name: Package
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          bin="packages/cli/dist/cli-$TARGET/bin"
+          mkdir -p out
+          if [ "${TARGET%%-*}" = windows ]; then
+            test -f "$bin/opencode.exe"
+            (cd "$bin" && zip -q -9 "$GITHUB_WORKSPACE/out/opencode-$TARGET.zip" opencode.exe)
+          else
+            test -f "$bin/opencode"
+            chmod 755 "$bin/opencode"
+            tar -czf "out/opencode-$TARGET.tar.gz" -C "$bin" opencode
+          fi
+          ls -l out
+      - name: Smoke test
+        if: matrix.target == 'linux-x64'
+        run: |
+          set -euo pipefail
+          mkdir -p smoke && tar -xzf out/opencode-linux-x64.tar.gz -C smoke
+          HOME="$RUNNER_TEMP/smoke-home" ./smoke/opencode --version
+      - name: Upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: opencode-${{ matrix.target }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download builds
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: dist
+          pattern: opencode-*
+          merge-multiple: true
+      - name: Checksums and latest.json
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          OPENCODE_VERSION: ${{ needs.plan.outputs.opencode_version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum opencode-* | sort -k2 > SHA256SUMS
+          cat SHA256SUMS
+          node - <<'EOF'
+          const fs = require("fs")
+          const { TAG, VERSION, OPENCODE_VERSION, REPO } = process.env
+          const assets = {}
+          for (const line of fs.readFileSync("SHA256SUMS", "utf8").trim().split("\n")) {
+            const [sha256, name] = line.split(/\s+/)
+            const target = name.replace(/^opencode-/, "").replace(/\.(tar\.gz|zip)$/, "")
+            assets[target] = { name, url: `https://github.com/${REPO}/releases/download/${TAG}/${name}`, sha256 }
+          }
+          const latest = {
+            version: VERSION,
+            tag: TAG,
+            opencode_version: OPENCODE_VERSION,
+            published_at: new Date().toISOString(),
+            notes_url: `https://github.com/${REPO}/releases/tag/${TAG}`,
+            assets,
+          }
+          fs.writeFileSync("latest.json", JSON.stringify(latest, null, 2) + "\n")
+          console.log(JSON.stringify(latest, null, 2))
+          EOF
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          OPENCODE_VERSION: ${{ needs.plan.outputs.opencode_version }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          notes="ThankGod OpenCode $VERSION (based on OpenCode $OPENCODE_VERSION).
+
+          Install: https://codeacc.aidcec-ai-agent.com/download, then run \`opencode auth login\` and choose TokenProxy > Sign in with email (codeacc).
+
+          Builds are not code-signed. Check downloads against SHA256SUMS."
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$REPO" --target "$SHA" --title "ThankGod OpenCode $VERSION" --notes "$notes"
+          fi

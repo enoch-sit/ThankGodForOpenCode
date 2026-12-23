@@ -4,7 +4,7 @@ import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { Updater } from "../../services/updater"
 import { handlePromptErrors } from "../../ui/prompt"
-import { OPENCODE_VERSION } from "../../version"
+import { OPENCODE_LOCAL, OPENCODE_VERSION, THANKGOD_UPDATE_MESSAGE } from "../../version"
 import { stripVTControlCharacters } from "node:util"
 
 export default Runtime.handler(
@@ -12,6 +12,8 @@ export default Runtime.handler(
   Effect.fn("cli.upgrade")(
     function* (input) {
       intro("Upgrade")
+      // ThankGodForOpenCode: upgrading would install upstream OpenCode over this build.
+      if (!OPENCODE_LOCAL) return yield* Effect.fail(new Error(THANKGOD_UPDATE_MESSAGE))
       const updater = yield* Updater.Service
       const method = Option.getOrUndefined(input.method) ?? (yield* updater.method())
       if (!method)

@@ -26,3 +26,7 @@ export {
   highlights as OPENCODE_HIGHLIGHTS,
 }
 export const OPENCODE_LOCAL = channel === "local"
+
+// ThankGodForOpenCode: builds come from codeacc, so upstream self-update must never replace them.
+export const THANKGOD_DOWNLOAD_URL = "https://codeacc.aidcec-ai-agent.com/download"
+export const THANKGOD_UPDATE_MESSAGE = `ThankGod OpenCode updates come from ${THANKGOD_DOWNLOAD_URL}. Run its installer again to update.`

@@ -53,7 +53,29 @@ The provider sends OpenAI chat-completions requests to `https://api.aidcec-ai-ag
 | `tokenproxy/vision` | Vision          | text, image | 300,000   | 10,000  |
 | `tokenproxy/local`  | Local Qwen      | text        | 32,768    | 8,192   |
 
-### Install and build
+### Install and sign in with your email
+
+If your email is on the coding-agent list at [codeacc](https://codeacc.aidcec-ai-agent.com/download), you never handle a key:
+
+```bash
+curl -fsSL https://codeacc.aidcec-ai-agent.com/install.sh | bash      # macOS / Linux
+```
+
+```powershell
+irm https://codeacc.aidcec-ai-agent.com/install.ps1 | iex             # Windows PowerShell
+```
+
+The installer reads `https://codeacc.aidcec-ai-agent.com/download/latest.json`, checks the SHA-256 of the build from this repo's GitHub Releases (`tg-v*` tags, built by `.github/workflows/release-thankgod.yml`), and puts `opencode` first on your PATH (`~/.thankgod-opencode/bin`, or `%LOCALAPPDATA%\ThankGodOpenCode\bin` on Windows). Then:
+
+```bash
+opencode auth login          # choose TokenProxy, then "Sign in with email (codeacc)"
+```
+
+OpenCode shows a code and opens `https://codeacc.aidcec-ai-agent.com/device`. Sign in there with your email (EdUHK SSO or a one-time email code), check the code and press Approve. OpenCode stores your TokenProxy key in its credential store and refreshes it every hour, so a key the admin rotates reaches you on its own. When the admin turns your access off, the next model call fails and OpenCode asks you to sign in again. This works the same over SSH: open the link on any device. `/connect` in the TUI offers the same method, and removing the login signs that device out at codeacc.
+
+Fork builds do not update themselves from upstream OpenCode (`opencode upgrade` and the update check are turned off); run the installer again to update. For local testing, `TOKENPROXY_LOGIN_URL=http://localhost:4600` points the email sign-in at a local [ThankGodForEmailLogin](https://github.com/enoch-sit/ThankGodForEmailLogin) (`npm run dev` there).
+
+### Build from source
 
 Install [Bun](https://bun.sh) 1.4.4 or newer, then from the repo root:
 
@@ -64,7 +86,7 @@ cd packages/core && bun typecheck
 bun run test test/plugin/provider-tokenproxy.test.ts
 ```
 
-### Set the key
+### Or set a key yourself
 
 ```powershell
 $env:TOKENPROXY_API_KEY = "<your TokenProxy key>"   # PowerShell
