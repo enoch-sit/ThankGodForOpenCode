@@ -26,10 +26,12 @@ test("groups the CLI choices like /connect while keeping stable login IDs", () =
         connections: [{ type: "credential", id: "go", label: "Go", method: "key" }],
       }),
       integration({ id: "unused", name: "Unused", methods: [{ type: "env", names: ["UNUSED_KEY"] }] }),
+      integration({ id: "tokenproxy", name: "TokenProxy" }),
     ]),
   ).toEqual([
     { value: "github", label: "GitHub", category: "MCP", connected: false },
     { value: "linear", label: "Linear", category: "MCP", connected: false },
+    { value: "tokenproxy", label: "TokenProxy", category: "Popular", connected: false },
     { value: "opencode-go", label: "OpenCode Go", category: "Popular", connected: true },
     { value: "opencode", label: "OpenCode Console", category: "Popular", connected: false },
     { value: "google-ai-plan", label: "Google AI Ultra plan", category: "Popular", connected: false },

@@ -18,15 +18,17 @@ import {
   type ConnectMethod,
 } from "./shared"
 
+// ThankGodForOpenCode: TokenProxy comes first under "Popular".
 const integrationPriority = new Map([
-  ["opencode-go", 0],
-  ["opencode", 1],
-  ["google-ai-plan", 2],
-  ["openai", 3],
-  ["anthropic", 4],
-  ["claude-agent", 5],
-  ["github-copilot", 6],
-  ["google", 7],
+  ["tokenproxy", 0],
+  ["opencode-go", 1],
+  ["opencode", 2],
+  ["google-ai-plan", 3],
+  ["openai", 4],
+  ["anthropic", 5],
+  ["claude-agent", 6],
+  ["github-copilot", 7],
+  ["google", 8],
 ])
 
 export default Runtime.handler(

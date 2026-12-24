@@ -62,12 +62,14 @@ jobs:
           persist-credentials: false
       - name: Set up Bun
         uses: ./.github/actions/setup-bun
+      - name: Check vendored cmjobs
+        run: bun run packages/cli/script/sync-cmjobs.ts --check
       - name: Build CLI
         working-directory: packages/cli
         env:
           OPENCODE_TARGET: ${{ matrix.target }}
           OPENCODE_VERSION: ${{ needs.plan.outputs.opencode_version }}
-          OPENCODE_CHANNEL: latest
+          OPENCODE_CHANNEL: thankgod
           GH_TOKEN: ${{ github.token }}
         # Headless CLI: the Rune web UI needs a Rust/Wasm toolchain and is not part of this release.
         run: bun run script/build.ts --skip-web-ui
@@ -77,14 +79,17 @@ jobs:
         run: |
           set -euo pipefail
           bin="packages/cli/dist/cli-$TARGET/bin"
-          mkdir -p out
+          # The Compute Management student MCP server (codeacc-compute) ships next to the binary.
+          mkdir -p out "$bin/mcp/cmjobs"
+          cp packages/cli/mcp/cmjobs/cmjobs.py packages/cli/mcp/cmjobs/cmjobs_mcp.py packages/cli/mcp/cmjobs/VENDOR.json "$bin/mcp/cmjobs/"
+          mcp="mcp/cmjobs/cmjobs.py mcp/cmjobs/cmjobs_mcp.py mcp/cmjobs/VENDOR.json"
           if [ "${TARGET%%-*}" = windows ]; then
             test -f "$bin/opencode.exe"
-            (cd "$bin" && zip -q -9 "$GITHUB_WORKSPACE/out/opencode-$TARGET.zip" opencode.exe)
+            (cd "$bin" && zip -q -9 "$GITHUB_WORKSPACE/out/opencode-$TARGET.zip" opencode.exe $mcp)
           else
             test -f "$bin/opencode"
             chmod 755 "$bin/opencode"
-            tar -czf "out/opencode-$TARGET.tar.gz" -C "$bin" opencode
+            tar -czf "out/opencode-$TARGET.tar.gz" -C "$bin" opencode $mcp
           fi
           ls -l out
       - name: Smoke test
@@ -93,6 +98,10 @@ jobs:
           set -euo pipefail
           mkdir -p smoke && tar -xzf out/opencode-linux-x64.tar.gz -C smoke
           HOME="$RUNNER_TEMP/smoke-home" ./smoke/opencode --version
+          test -f smoke/mcp/cmjobs/cmjobs_mcp.py
+          test -f smoke/mcp/cmjobs/cmjobs.py
+          test -f smoke/mcp/cmjobs/VENDOR.json
+          (cd smoke && python3 mcp/cmjobs/cmjobs_mcp.py --help)
       - name: Upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

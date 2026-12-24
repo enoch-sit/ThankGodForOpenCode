@@ -1,0 +1,8 @@
+{
+  "source": "ThankGodForComputeManagement/clients/python",
+  "commit": "30d4fbf4d896a11ff81ffed0bcdf0f580ec09bca",
+  "files": {
+    "cmjobs.py": "ce45ce21d115eb24454e49373d2145c28ef120c3726b43548bda57bc4f47b959",
+    "cmjobs_mcp.py": "bfb18a4ed0b8ce2d9d8e70a9051018359ec1710660093715cd96dbb5ce517f42"
+  }
+}

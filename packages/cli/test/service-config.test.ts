@@ -142,3 +142,11 @@ test("CLI refuses to overwrite an invalid service.json on serve --service while 
   expect(await Bun.file(registration).exists()).toBe(false)
   expect(await Bun.file(file).text()).toBe(raw)
 })
+
+test("a thankgod build never adopts upstream OpenCode's shared service.json", () => {
+  expect(ServiceConfig.filename("thankgod")).toBe("service-thankgod.json")
+  expect(ServiceConfig.adoptsSharedRegistration("service-thankgod.json", "thankgod")).toBe(false)
+  expect(ServiceConfig.adoptsSharedRegistration("service-feature.json", "feature")).toBe(true)
+  expect(ServiceConfig.adoptsSharedRegistration("service-local.json", "local")).toBe(false)
+  expect(ServiceConfig.adoptsSharedRegistration("service.json", "latest")).toBe(false)
+})

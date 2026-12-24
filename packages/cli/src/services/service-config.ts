@@ -87,6 +87,12 @@ export function legacyFilename(channel = OPENCODE_CHANNEL) {
   return `service-${Hash.fast(channel)}.json`
 }
 
+// Whether a channel with its own registration file first adopts a matching one from the shared `service.json`.
+// ThankGodForOpenCode: `service.json` belongs to upstream OpenCode (Desktop), so a thankgod build never adopts it.
+export function adoptsSharedRegistration(name = filename(), channel = OPENCODE_CHANNEL) {
+  return name !== "service.json" && channel !== "local" && channel !== "thankgod"
+}
+
 export function versionBelongsToChannel(
   version: string | undefined,
   channel = OPENCODE_CHANNEL,
@@ -140,7 +146,7 @@ const paths = Effect.gen(function* () {
     legacyConfigFile: legacy ? path.join(global.config, legacy) : undefined,
     legacyRegistrationFiles: [
       ...(legacy ? [path.join(global.state, legacy)] : []),
-      ...(name !== "service.json" && OPENCODE_CHANNEL !== "local" ? [path.join(global.state, "service.json")] : []),
+      ...(adoptsSharedRegistration(name) ? [path.join(global.state, "service.json")] : []),
     ],
     configFile: path.join(global.config, name),
   }
