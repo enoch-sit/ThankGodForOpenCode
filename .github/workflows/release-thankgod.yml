@@ -157,7 +157,9 @@ jobs:
           set -euo pipefail
           notes="ThankGod OpenCode $VERSION (based on OpenCode $OPENCODE_VERSION).
 
-          Install: https://codeacc.aidcec-ai-agent.com/download, then run \`opencode auth login\` and choose TokenProxy > Sign in with email (codeacc).
+          Install: https://codeacc.aidcec-ai-agent.com/download, then run:
+          - Sign in: \`opencode --standalone auth login tokenproxy --method email\`
+          - Start coding: \`opencode --standalone\`
 
           Builds are not code-signed. Check downloads against SHA256SUMS."
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then

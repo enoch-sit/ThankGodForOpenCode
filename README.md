@@ -65,11 +65,14 @@ curl -fsSL https://codeacc.aidcec-ai-agent.com/install.sh | bash      # macOS / 
 irm https://codeacc.aidcec-ai-agent.com/install.ps1 | iex             # Windows PowerShell
 ```
 
-The installer reads `https://codeacc.aidcec-ai-agent.com/download/latest.json`, checks the SHA-256 of the build from this repo's GitHub Releases (`tg-v*` tags, built by `.github/workflows/release-thankgod.yml`), and puts `opencode` first on your PATH (`~/.thankgod-opencode/bin`, or `%LOCALAPPDATA%\ThankGodOpenCode\bin` on Windows). Then:
+The installer reads `https://codeacc.aidcec-ai-agent.com/download/latest.json`, checks the SHA-256 of the build from this repo's GitHub Releases (`tg-v*` tags, built by `.github/workflows/release-thankgod.yml`), and puts `opencode` first on your PATH (`~/.thankgod-opencode/bin`, or `%LOCALAPPDATA%\ThankGodOpenCode\bin` on Windows). Then open a new terminal and run:
 
 ```bash
-opencode auth login          # choose TokenProxy, then "Sign in with email (codeacc)"
+opencode --standalone auth login tokenproxy --method email
+opencode --standalone
 ```
+
+Passing `--standalone` starts ThankGod OpenCode's own private server instead of connecting to an existing upstream OpenCode Desktop background service, so TokenProxy is always available even if upstream OpenCode Desktop is installed on the same machine.
 
 OpenCode shows a code and opens `https://codeacc.aidcec-ai-agent.com/device`. Sign in there with your email (EdUHK SSO or a one-time email code), check the code and press Approve. OpenCode stores your TokenProxy key in its credential store and refreshes it every hour, so a key the admin rotates reaches you on its own. When the admin turns your access off, the next model call fails and OpenCode asks you to sign in again. This works the same over SSH: open the link on any device. `/connect` in the TUI offers the same method, and removing the login signs that device out at codeacc.
 
