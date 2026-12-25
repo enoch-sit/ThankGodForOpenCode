@@ -655,6 +655,75 @@ describe("TokenProxyPlugin codeacc MCP servers", () => {
     }),
   )
 
+  mcpIt.effect("stores a retry-minted cm_key arriving on refresh and reloads codeacc-compute with CM_GROUP_KEY", () =>
+    withEnv({ THANKGOD_CMJOBS_DIR: vendored }, () =>
+      Effect.gen(function* () {
+        const test = yield* fixture()
+        const saved = yield* test.credentials.create({
+          integrationID,
+          value: Credential.OAuth.make({
+            ...withMcp({ rev: 7, servers: [compute] }),
+            expires: 1,
+            refresh: `tgr_${crypto.randomUUID()}`,
+          }),
+        })
+        yield* advance(() => names().includes("codeacc-compute"))
+        const before = servers()["codeacc-compute"]
+        expect(before?.type === "local" ? before.environment : undefined).toEqual({ CM_URL: compute.url })
+
+        const reloadsBefore = recorded.reloads
+        test.reply(
+          "/oauth/token",
+          tokens("tp-key-2", "tgr_refresh-2", {
+            codeacc_token: "cat-2",
+            mcp: { rev: 8, servers: [{ ...compute, cm_key: "gk_retried" }] },
+          }),
+        )
+        const resolved = yield* test.integrations.connection.resolve(connectionOf(saved))
+        if (resolved?.type !== "oauth") throw new Error("Expected OAuth credential")
+        expect(resolved.metadata).toMatchObject({
+          cmKey: "gk_retried",
+          codeaccToken: "cat-2",
+          mcp: { rev: 8, servers: [compute] },
+        })
+        expect(JSON.stringify(resolved.metadata?.mcp)).not.toContain("gk_retried")
+        yield* advance(() => {
+          const entry = servers()["codeacc-compute"]
+          return entry?.type === "local" && entry.environment?.CM_GROUP_KEY === "gk_retried"
+        })
+        expect(recorded.reloads).toBeGreaterThan(reloadsBefore)
+      }),
+    ),
+  )
+
+  mcpIt.effect("reloads codeacc MCP servers when switching between TokenProxy accounts", () =>
+    withEnv({ THANKGOD_CMJOBS_DIR: vendored, AIFITE_MCP_TOKEN: undefined }, () =>
+      Effect.gen(function* () {
+        const test = yield* fixture()
+        const entitled = yield* test.credentials.create({
+          integrationID,
+          value: withMcp({ rev: 7, servers: [aifite, compute] }, { email: "both@example.test", cmKey: "gk_1" }),
+        })
+        const plain = yield* test.credentials.create({
+          integrationID,
+          value: withMcp({ rev: 7, servers: [] }, { email: "plain@example.test" }),
+        })
+        yield* test.integrations.connection.activate(entitled.id)
+        yield* advance(() => names().join() === "codeacc-aifite,codeacc-compute")
+        const reloadsAfterEntitled = recorded.reloads
+
+        yield* test.integrations.connection.activate(plain.id)
+        yield* advance(() => names().length === 0)
+        expect(recorded.reloads).toBeGreaterThan(reloadsAfterEntitled)
+
+        const reloadsAfterPlain = recorded.reloads
+        yield* test.integrations.connection.activate(entitled.id)
+        yield* advance(() => names().join() === "codeacc-aifite,codeacc-compute")
+        expect(recorded.reloads).toBeGreaterThan(reloadsAfterPlain)
+      }),
+    ),
+  )
+
   mcpIt.effect("keeps the list and cmKey when a refresh response has no MCP block", () =>
     Effect.gen(function* () {
       const test = yield* fixture()
